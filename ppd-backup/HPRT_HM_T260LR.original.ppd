@@ -1,0 +1,270 @@
+*PPD-Adobe: "4.3"
+*cupsLanguages: "zh"
+*%%%% PPD file for POS80 with CUPS.
+*%%%% Created by the CUPS PPD Compiler CUPS v1.5.3.
+*FormatVersion: "4.3"
+*FileVersion: "1.2.0"
+*LanguageVersion: English
+*LanguageEncoding: ISOLatin1
+*PCFileName: "HM-T260LR.ppd"
+*Product: "(HM-T260LR)"
+*Manufacturer: "HPRT"
+*ModelName: "HPRT HM-T260LR"
+*ShortNickName: "PPTII-A"
+*NickName: "HPRT HM-T260LR, 1.2.0"
+*PSVersion: "(3010.000) 0"
+*LanguageLevel: "3"
+*ColorDevice: False
+*DefaultColorSpace: Gray
+*FileSystem: False
+*Throughput: "1"
+*LandscapeOrientation: Plus90
+*TTRasterizer: Type42
+*cupsVersion: 1.5
+*cupsModelNumber: 4096
+*cupsManualCopies: False
+*cupsFilter: "application/vnd.cups-raster 100 raster-poooli"
+
+*UIConstraints: *PostPrintAction 0 *FormfeedLength 5 
+*UIConstraints: *PostPrintAction 0 *FormfeedLength 10
+*UIConstraints: *PostPrintAction 0 *FormfeedLength 15
+*UIConstraints: *PostPrintAction 0 *FormfeedLength 20
+*UIConstraints: *PostPrintAction 0 *FormfeedLength 25
+*UIConstraints: *PostPrintAction 0 *FormfeedLength 30
+
+*MaxMediaWidth: "227"
+*MaxMediaHeight: "8500"
+*HWMargins: 0 0 0 0
+*CustomPageSize True: "pop pop pop <</PageSize[5 -2 roll]/ImagingBBox null>>setpagedevice"
+*ParamCustomPageSize Width: 1 points 56 227
+*ParamCustomPageSize Height: 2 points 28 8500
+*ParamCustomPageSize WidthOffset: 3 points 0 0
+*ParamCustomPageSize HeightOffset: 4 points 0 0
+*ParamCustomPageSize Orientation: 5 int 0 0
+*RequiresPageRegion All: True
+
+
+*OpenGroup: General/General
+
+*OpenUI *PageSize/PageSize: PickOne
+*OrderDependency: 10 AnySetup *PageSize
+*DefaultPageSize: w54h70
+*PageSize w54h297/54 x 297 mm: "<</PageSize[153 842]/ImagingBBox null>>setpagedevice"
+*PageSize w54h80/54 x 80 mm: "<</PageSize[153 226]/ImagingBBox null>>setpagedevice"
+*PageSize w54h70/54 x 70 mm: "<</PageSize[153 198]/ImagingBBox null>>setpagedevice"
+*PageSize w54h40/54 x 40 mm: "<</PageSize[153 113]/ImagingBBox null>>setpagedevice"
+*CloseUI: *PageSize
+
+*OpenUI *PageRegion/Media Size: PickOne
+*OrderDependency: 10 AnySetup *PageRegion
+*DefaultPageRegion: w54h70
+*PageRegion w54h297/54 x 297 mm: "<</PageSize[153 842]/ImagingBBox null>>setpagedevice"
+*PageRegion w54h80/54 x 80 mm: "<</PageSize[153 226]/ImagingBBox null>>setpagedevice"
+*PageRegion w54h70/54 x 80 mm: "<</PageSize[153 198]/ImagingBBox null>>setpagedevice"
+*PageRegion w54h40/54 x 40 mm: "<</PageSize[153 113]/ImagingBBox null>>setpagedevice"
+*CloseUI: *PageRegion
+
+*DefaultImageableArea: w54h70
+*ImageableArea w54h297/54 x 297 mm: "0 0 153 842"
+*ImageableArea w54h80/54 x 80 mm: "0 0 153 226"
+*ImageableArea w54h70/54 x 80 mm: "0 0 153 198"
+*ImageableArea w54h40/54 x 40 mm: "0 0 153 113"
+*DefaultPaperDimension: w54h70
+*PaperDimension w54h297/54 x 297 mm: "153 842"
+*PaperDimension w54h80/54 x 80 mm: "153 226"
+*PaperDimension w54h70/54 x 80 mm: "153 198"
+*PaperDimension w54h40/54 x 40 mm: "153 113"
+
+
+*OpenUI *Resolution/Resolution: PickOne
+*OrderDependency: 10 AnySetup *Resolution
+*DefaultResolution: 203x203dpi
+*Resolution 203x203dpi/203 x 203 dpi: "<</HWResolution[203 203]/cupsBitsPerColor 1/cupsRowCount 0/cupsRowFeed 0/cupsRowStep 0/cupsColorSpace 3>>setpagedevice"
+*CloseUI: *Resolution
+
+*OpenUI *PostPrintAction/Post-Print Action: PickOne
+*OrderDependency: 10 AnySetup *PostPrintAction
+*DefaultPostPrintAction: 1
+*PostPrintAction 0/None : ""
+*PostPrintAction 1/Auto Feed Paper  : ""
+
+*CloseUI: *PostPrintAction
+
+*OpenUI *FormfeedLength/Feed Paper Length: PickOne
+*OrderDependency: 11 AnySetup *FormfeedLength
+*DefaultFormfeedLength: 10
+*FormfeedLength 0/0.0cm: ""
+*FormfeedLength 5/0.5cm: ""
+*FormfeedLength 10/1.0cm: ""
+*FormfeedLength 15/1.5cm: ""
+*FormfeedLength 20/2.0cm: ""
+*FormfeedLength 25/2.5cm: ""
+*FormfeedLength 30/3.0cm: ""
+
+*OpenUI *PaperType/Type: PickOne
+*OrderDependency: 120 AnySetup *PaperType
+*DefaultPaperType: None
+*PaperType None/Use Currently Printer Setting: ""
+*PaperType 1/Label with Gaps: ""
+*PaperType 2/Label with Mark: ""
+*PaperType 3/Continue: ""
+*CloseUI: *PaperType
+
+*CloseUI: *FormfeedLength
+
+*CloseGroup: General
+
+*OpenGroup: PaperSaveControl/Paper Save Control
+
+*OpenUI *PaperSaveBottom/Paper Save Bottom: PickOne
+*OrderDependency: 11 AnySetup *PaperSaveBottom
+*DefaultPaperSaveBottom: 1
+*PaperSaveBottom 0/NO: ""
+*PaperSaveBottom 1/YES: ""
+*CloseUI: *PaperSaveBottom
+
+*CloseGroup: PaperSaveControl
+
+
+*DefaultFont: Courier
+*% End of l1.ppd, 13060 bytes.
+*% Chinese localization
+*zh_CN.Translation ModelName/HPRT HM-T260LR: ""
+*zh_CN.Translation General/基本设置: ""
+*zh_CN.Translation PageSize/纸张尺寸: ""
+*zh_CN.PageSize 48mm/48 x 297 毫米: ""
+*zh_CN.Translation PageRegion/Media Size: ""
+*zh_CN.PageRegion 48mm/卷纸 48mm (2 inches): ""
+*zh_CN.Translation Resolution/分辨率: ""
+*zh_CN.Resolution 203x203dpi/203 x 203 dpi: ""
+*zh_CN.Translation PostPrintAction/打印后操作: ""
+*zh_CN.PostPrintAction 0/无 : ""
+*zh_CN.PostPrintAction 1/自动进纸  : ""
+*zh_CN.PostPrintAction 2/自动切纸  : ""
+*zh_CN.PostPrintAction 3/每页自动切纸  : ""
+
+*zh_CN.Translation CutMode/切刀模式: ""
+*zh_CN.CutMode 0/无: ""
+*zh_CN.CutMode 1/局部切刀: ""
+*zh_CN.CutMode 2/全切刀: ""
+
+*zh_CN.Translation FormfeedLength/进纸长度: ""
+*zh_CN.FormfeedLength 0/0.0厘米: ""
+*zh_CN.FormfeedLength 5/0.5厘米: ""
+*zh_CN.FormfeedLength 10/1.0厘米: ""
+*zh_CN.FormfeedLength 15/1.5厘米: ""
+*zh_CN.FormfeedLength 20/2.0厘米: ""
+*zh_CN.FormfeedLength 25/2.5厘米: ""
+*zh_CN.FormfeedLength 30/3.0厘米: ""
+*zh_CN.Translation CutPaperLength/切纸长度: ""
+*zh_CN.CutPaperLength 0/0.0厘米 : ""
+*zh_CN.CutPaperLength 5/0.5厘米 : ""
+*zh_CN.CutPaperLength 10/1.0厘米 : ""
+*zh_CN.CutPaperLength 15/1.5厘米 : ""
+*zh_CN.CutPaperLength 20/2.0厘米 : ""
+*zh_CN.CutPaperLength 25/2.5厘米 : ""
+*zh_CN.CutPaperLength 30/3.0厘米 : ""
+
+*zh_CN.Translation PaperSaveControl/省纸设置: ""
+*zh_CN.Translation PaperSaveBottom/底部省纸: ""
+*zh_CN.PaperSaveBottom 0/否: ""
+*zh_CN.PaperSaveBottom 1/是: ""
+*zh_CN.Translation PaperSaveMode/省纸比例: ""
+*zh_CN.PaperSaveMode 0/无: ""
+*zh_CN.PaperSaveMode 1/25%: ""
+*zh_CN.PaperSaveMode 2/50%: ""
+*zh_CN.PaperSaveMode 3/75%: ""
+*zh_CN.Translation LogoControl/NV徽标设置: ""
+*zh_CN.Translation PrintLogo/打印徽标: ""
+*zh_CN.PrintLogo 0/无: ""
+*zh_CN.PrintLogo 1/打印开始 : ""
+*zh_CN.PrintLogo 2/打印结束: ""
+*zh_CN.Translation LogoIndex/徽标序号: ""
+*zh_CN.LogoIndex 0/无: ""
+*zh_CN.LogoIndex 1/徽标0: ""
+*zh_CN.LogoIndex 2/徽标1: ""
+*zh_CN.LogoIndex 3/徽标2: ""
+*zh_CN.LogoIndex 4/徽标3: ""
+*zh_CN.LogoIndex 5/徽标4: ""
+*zh_CN.LogoIndex 6/徽标5: ""
+*zh_CN.LogoIndex 7/徽标6: ""
+*zh_CN.LogoIndex 8/徽标7: ""
+*zh_CN.LogoIndex 9/徽标8: ""
+*zh_CN.LogoIndex 10/徽标9: ""
+*zh_CN.Translation LogoAlign/打印位置: ""
+*zh_CN.LogoAlign 0/自动: ""
+*zh_CN.LogoAlign 1/左: ""
+*zh_CN.LogoAlign 2/中: ""
+*zh_CN.LogoAlign 3/右: ""
+*zh_CN.Translation BuzzerControl/蜂鸣器设置: ""
+*zh_CN.Translation BeepControl/蜂鸣器控制: ""
+*zh_CN.BeepControl 0/无: ""
+*zh_CN.BeepControl 1/打印开始: ""
+*zh_CN.BeepControl 2/打印结束: ""
+*zh_CN.Translation BeepDuration/持续时间: ""
+*zh_CN.BeepDuration 0/0.0秒: ""
+*zh_CN.BeepDuration 1/0.5秒: ""
+*zh_CN.BeepDuration 2/1.0秒: ""
+*zh_CN.BeepDuration 3/1.5秒: ""
+*zh_CN.BeepDuration 4/2.0秒: ""
+*zh_CN.BeepDuration 5/2.5秒: ""
+*zh_CN.BeepDuration 6/3.0秒: ""
+*zh_CN.Translation BeepInterval/间隔时间: ""
+*zh_CN.BeepInterval 0/0.0秒: ""
+*zh_CN.BeepInterval 1/0.5秒: ""
+*zh_CN.BeepInterval 2/1.0秒: ""
+*zh_CN.BeepInterval 3/1.5秒: ""
+*zh_CN.BeepInterval 4/2.0秒: ""
+*zh_CN.BeepInterval 5/2.5秒: ""
+*zh_CN.BeepInterval 6/3.0秒: ""
+*zh_CN.Translation BeepRepeat/重复次数: ""
+*zh_CN.BeepRepeat 1/1次: ""
+*zh_CN.BeepRepeat 2/2次: ""
+*zh_CN.BeepRepeat 3/3次: ""
+*zh_CN.BeepRepeat 4/4次: ""
+*zh_CN.BeepRepeat 5/5次: ""
+
+*zh_CN.Translation PaperType/打印纸类型: ""
+*zh_CN.PaperType None/使用打印机当前设置: ""
+*zh_CN.PaperType 1/有间隔的标签纸: ""
+*zh_CN.PaperType 2/有标志的标签纸: ""
+*zh_CN.PaperType 3/连续纸: ""
+
+*zh_CN.Translation ExternalBuzzerControl/外置蜂鸣器设置: ""
+*zh_CN.Translation ExternalBeepControl/外置蜂鸣器控制: ""
+*zh_CN.ExternalBeepControl 0/无: ""
+*zh_CN.ExternalBeepControl 1/打印开始: ""
+*zh_CN.ExternalBeepControl 2/打印结束: ""
+
+*zh_CN.Translation ExternalBeepDuration/持续时间: ""
+*zh_CN.ExternalBeepDuration 0/0.0秒: ""
+*zh_CN.ExternalBeepDuration 1/0.1秒: ""
+*zh_CN.ExternalBeepDuration 2/0.2秒: ""
+*zh_CN.ExternalBeepDuration 3/0.3秒: ""
+*zh_CN.ExternalBeepDuration 4/0.4秒: ""
+*zh_CN.ExternalBeepDuration 5/0.5秒: ""
+
+*zh_CN.Translation ExternalBeepInterval/间隔时间: ""
+*zh_CN.ExternalBeepInterval 0/0.0秒: ""
+*zh_CN.ExternalBeepInterval 1/0.1秒: ""
+*zh_CN.ExternalBeepInterval 2/0.2秒: ""
+*zh_CN.ExternalBeepInterval 3/0.3秒: ""
+*zh_CN.ExternalBeepInterval 4/0.4秒: ""
+*zh_CN.ExternalBeepInterval 5/0.5秒: ""
+
+*zh_CN.Translation ExternalBeepRepeat/重复次数: ""
+*zh_CN.ExternalBeepRepeat 1/1次: ""
+*zh_CN.ExternalBeepRepeat 2/2次: ""
+*zh_CN.ExternalBeepRepeat 3/3次: ""
+*zh_CN.ExternalBeepRepeat 4/4次: ""
+*zh_CN.ExternalBeepRepeat 5/5次: ""
+
+*zh_CN.Translation CashDrawerControl/钱箱控制: ""
+*zh_CN.Translation Drawer1/钱箱#1: ""
+*zh_CN.Drawer1 0/无: ""
+*zh_CN.Drawer1 1/打印前自动弹出: ""
+*zh_CN.Drawer1 2/打印后自动弹出: ""
+*zh_CN.Translation Drawer2/钱箱#2: ""
+*zh_CN.Drawer2 0/无: ""
+*zh_CN.Drawer2 1/打印前自动弹出: ""
+*zh_CN.Drawer2 2/打印后自动弹出: ""
