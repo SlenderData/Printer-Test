@@ -46,7 +46,7 @@ HELP = "Splatoon 3：终端里给 splatoon3-nso bot 发指令，打印指令和�
 TITLE = "SPLATOON"
 ONESHOT = False
 
-DEFAULT_URL = "ws://192.168.1.100:8080/onebot/v11/ws"
+DEFAULT_URL = "ws://192.168.1.100:8080/onebot/v11/ws"   # 示例；真实地址放 local.env 的 SPLATOON_BOT_WS
 
 
 def add_arguments(p):
@@ -748,7 +748,8 @@ class Session:
                 if self.done.is_set() or self.stopping:
                     self.done.set()
                     return
-                sys.stderr.write("splatoon: 连接断开（%s），%d 秒后重连\n" % (e, backoff))
+                hint = "；可能已有另一个 splatoon 在用同一个 --self-id 连着" if "403" in str(e) else ""
+                sys.stderr.write("splatoon: 连接断开（%s%s），%d 秒后重连\n" % (e, hint, backoff))
                 time.sleep(backoff)
                 backoff = min(backoff * 2, 60)
 

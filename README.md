@@ -16,6 +16,22 @@ tail -f /var/log/system.log | ./logprint       # 打印标准输入
 
 `./logprint` 是个包装脚本，会用项目里的 `.venv` 运行 [main.py](main.py)。
 
+### 本机配置 local.env
+
+和具体设备相关的地址不写进代码，放在项目根目录的 `local.env`（已加入 `.gitignore`，不会提交）。`./logprint` 启动时会自动加载，格式参考 [local.env.example](local.env.example)：
+
+```sh
+cp local.env.example local.env   # 再改成自己的值
+```
+
+| 变量 | 说明 |
+| --- | --- |
+| `SPLATOON_BOT_WS` | splatoon 功能连接的 bot 地址 |
+| `PRINTER_BT_ADDR` | 打印机蓝牙地址（自检页 [Bluetooth Configure]） |
+| `PRINTER_BT_PORT` | 蓝牙串口，`/dev/cu.<蓝牙名>` |
+
+令牌类的（`HA_TOKEN`、`TELEGRAM_BOT_TOKEN` 等）也可以写在这里。
+
 ## 功能（子命令）
 
 | 命令 | 说明 |
@@ -86,7 +102,7 @@ export TELEGRAM_BOT_TOKEN=<令牌>               # 找 @BotFather 发 /newbot �
 - **Ctrl-C 退出**：推送开着时先发 `/stop_push`，把 bot 回的统计打完再退（最多等 10 秒，再按一次直接退）
 - 战绩排版参照 bot 原本的图片：对战是反白标题栏（模式 + 胜负）、规则地图、比分、奖牌，每名玩家两行（数据 / 名字和武器），自己加粗，队伍之间用虚线分开；打工是标题栏（地图 + 结果）、段位危险度、每波交蛋 / 潮位 / 事件 / 大招，每名玩家三行，最后是敌人击杀表（全部打掉的加粗）
 - bot 的图片先把浅灰底色抹白再抖动，不然隔行底色会打成一片细点。`--dot`、`--gamma`、`--max-mm` 和 telegram 功能一样
-- 连接地址默认 `ws://192.168.1.100:8080/onebot/v11/ws`，可用 `--url` 或环境变量 `SPLATOON_BOT_WS` 改；bot 设了 `ONEBOT_ACCESS_TOKEN` 时用 `--token` 传
+- 连接地址用 `--url` 或环境变量 `SPLATOON_BOT_WS` 指定（写进 `local.env` 最方便，见下文），形如 `ws://192.168.1.100:8080/onebot/v11/ws`；bot 设了 `ONEBOT_ACCESS_TOKEN` 时用 `--token` 传
 - JSON 超过单条长度时 bot 会拆成几条发，这边会按顺序拼回去
 - 断线会自动重连；断线前推送开着的话，重连后再发一次推送指令（bot 已在推送时会回「无需重复触发」，没影响）
 - 刚开启推送时，bot 会先把最近的一局推过来，所以第一张可能是旧的
@@ -150,7 +166,7 @@ NotoEmoji.ttf   emoji 后备字体（Google Noto Emoji 黑白版，OFL 许可）
 ### 蓝牙
 
 ```sh
-swift bt_connect.swift 00-11-22-33-44-55   # 打印机重启或重新配对后，串口不会自动出现，先跑这个
+swift bt_connect.swift 00-11-22-33-44-55   # 打印机重启或重新配对后，串口不会自动出现，先跑这个（地址见自检页）
 ./logprint status --bt
 ```
 

@@ -4,3 +4,4 @@ __pycache__/
 .DS_Store
 *.png
 HM-T260LR_自检信息20261128092103.txt
+local.env

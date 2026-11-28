@@ -33,9 +33,10 @@ LEFT, RIGHT = 0, 384         # 不留白：用满 48mm
 FEED_COMP = 1.0              # 不做纵向拉伸
 DOTS_PER_MM = 8
 
-# 蓝牙（SPP 串口）。地址 / 名字来自打印机自检页 [Bluetooth Configure]
-BT_ADDR = "00-11-22-33-44-55"
-BT_PORT = "/dev/cu.HM-T260LR-xxxx"
+# 蓝牙（SPP 串口）。地址 / 名字来自打印机自检页 [Bluetooth Configure]。
+# 真实值放在不提交的 local.env 里（./logprint 启动时加载），这里只是示例
+BT_ADDR = os.environ.get("PRINTER_BT_ADDR", "00-11-22-33-44-55")
+BT_PORT = os.environ.get("PRINTER_BT_PORT", "/dev/cu.HM-T260LR-xxxx")
 BT_CONNECT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bt_connect.swift")
 
 ASCII_FONT = "/System/Library/Fonts/Menlo.ttc"
