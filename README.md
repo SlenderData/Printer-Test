@@ -70,6 +70,7 @@ export TELEGRAM_BOT_TOKEN=<令牌>               # 找 @BotFather 发 /newbot �
 | `--idle` | 0.6 | 多少秒没有新行就把攒下的行送打 |
 | `--batch` | 8 | 最多攒多少行送打一次 |
 | `--end-feed` | 15 | 结束时走纸多少 mm |
+| `--tear-feed` | 12 | 每条 Telegram 消息 / 每次 CO2 读数后多走纸多少 mm，方便撕取；0 关闭 |
 | `--calib` | 关 | 打开排版校准：左右留白让内容居中，纵向拉伸 3.2% 补偿走纸 |
 | `--bt` | 关 | 走蓝牙串口，不经过 CUPS（见下文的注意事项） |
 | `--preview out.png` | — | 不打印，把效果存成 PNG |
@@ -94,7 +95,7 @@ NotoEmoji.ttf   emoji 后备字体（Google Noto Emoji 黑白版，OFL 许可）
 ### 新增功能
 
 1. 复制 [features/_template.py](features/_template.py) 为 `features/<名字>.py`
-2. 填写 `NAME`、`HELP`，实现 `run(args, emit)`：调用一次 `emit("一行文字")` 就输出一行，`emit` 也接受 PIL 图片（比如图表），会原样打印
+2. 填写 `NAME`、`HELP`，实现 `run(args, emit)`：调用一次 `emit("一行文字")` 就输出一行，`emit` 也接受 PIL 图片（比如图表），会原样打印；一条完整内容结束时调用 `emit.tear()`，会立即送打并多走一段纸（`--tear-feed`）
 3. 可选：`add_arguments(parser)` 用来添加自己的参数；`ONESHOT = True` 表示整页内容作为一个任务打印；`TITLE` 是开头横幅的文字
 
 文件名以 `_` 开头的模块不会被加载。完整约定见 [features/\_\_init\_\_.py](features/__init__.py)。

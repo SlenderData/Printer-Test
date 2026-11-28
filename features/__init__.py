@@ -12,6 +12,8 @@ features — 可扩展的打印功能。每个功能是本目录下的一个 .py
              False = 持续产出、边来边打（如日志、时钟），Ctrl-C 结束。默认 False
     add_arguments(parser)  可选，给子命令加自己的参数
     run(args, emit)        必填。调用 emit("一行文字") 输出；函数返回即结束
+                           一条完整内容（一条消息、一次读数）结束时调用 emit.tear()，
+                           立即送打并多走一段纸（--tear-feed），方便撕取
 """
 
 import importlib

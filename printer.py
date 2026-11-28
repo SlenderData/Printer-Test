@@ -422,6 +422,9 @@ class Sink:
     def send(self, im, feed_mm=0):
         if self.preview:
             self.pages.append(im)
+            if feed_mm:                        # 预览里也画出走纸留白
+                rows = round(feed_mm * DOTS_PER_MM * FEED_COMP)
+                self.pages.append(Image.new("1", (DOTS_W, rows), 1))
             return
         job = escpos_raster(im, feed_mm)
         if self.bt:

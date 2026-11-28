@@ -254,7 +254,7 @@ def handle(bot, msg, args, emit):
 
     for ln in (msg.get("text") or msg.get("caption") or "").split("\n"):
         emit(ln)
-    emit("")                               # 消息之间空一行
+    emit.tear()                            # 每条消息后多走纸，方便撕
 
 
 class _Backoff:

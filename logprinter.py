@@ -35,10 +35,12 @@ import features
 import printer
 from printer import PIXEL_FONT, PRINTER, Renderer, Sink
 
+TEAR = object()   # 队列里的撕纸点标记：一条完整内容结束，送打并多走纸
+
 # 通用参数的默认值（子命令前后都能写）
 DEFAULTS = dict(printer=PRINTER, style="plain", pitch=3,
                 font=PIXEL_FONT if os.path.exists(PIXEL_FONT) else "",
-                size=None, ts=False, idle=0.6, batch=8, end_feed=15.0,
+                size=None, ts=False, idle=0.6, batch=8, end_feed=15.0, tear_feed=12.0,
                 calib=False, preview=None, no_banner=False, bt=False)
 
 
@@ -58,6 +60,8 @@ def add_common(p):
     g.add_argument("--idle", type=float, default=S, help="无新行多少秒后送打（默认 0.6）")
     g.add_argument("--batch", type=int, default=S, help="最多攒多少行送打一次（默认 8）")
     g.add_argument("--end-feed", type=float, default=S, help="结束时走纸 mm（默认 15）")
+    g.add_argument("--tear-feed", type=float, default=S,
+                   help="每条消息 / 每次读数打完后多走纸 mm，方便撕取（默认 12，0 关闭）")
     g.add_argument("--calib", action="store_true", default=S,
                    help="启用排版校准：左右留白居中 + 纵向拉伸 3.2%% 补偿走纸")
     g.add_argument("--bt", action="store_true", default=S,
@@ -92,6 +96,9 @@ def start_source(a, feats, q):
         if isinstance(line, str):
             line = line if line.endswith("\n") else line + "\n"
         q.put(line)
+
+    # emit.tear()：一条完整内容（一条消息、一次读数）到此结束，多走一段纸方便撕
+    emit.tear = lambda: q.put(TEAR)
 
     if a.feature:
         mod = feats[a.feature]
@@ -140,6 +147,10 @@ def main():
                 continue
             if item is None:               # 输入结束
                 break
+            if item is TEAR:               # 撕纸点：把攒着的送打，末尾多走纸
+                sink.send(r.render(buf), feed_mm=a.tear_feed)
+                buf = []
+                continue
             if not isinstance(item, str):  # 图片：先把攒着的文字打掉，再打图
                 if buf:
                     sink.send(r.render(buf))

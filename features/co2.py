@@ -273,6 +273,7 @@ def run(args, emit):
         except (urllib.error.URLError, OSError) as e:
             why = getattr(e, "reason", e)
             emit("ERROR %s 连不上HA %s" % (hm, getattr(why, "strerror", None) or why))
+        emit.tear()                                   # 每次查询后多走纸，方便撕
         if args.once:
             return
         if args.no_align:
