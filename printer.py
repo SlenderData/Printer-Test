@@ -2,8 +2,9 @@
 printer — 打印相关：打印机参数、文字渲染成位图、ESC/POS 编码、送打（或存预览）。
 
     Renderer       日志行 -> 1bit 位图（折行、分级样式、横幅）
-    escpos_raster  位图 -> ESC/POS GS v 0 字节流
-    Sink           把位图作为 raw 任务送进 CUPS，或攒成预览 PNG
+    escpos_raster  位图 -> 位图指令字节流（空白行用窄块、右侧空白裁掉、LZO 压缩，省字节）
+    Sink           把位图作为 raw 任务送进 CUPS（USB），或直接写蓝牙串口，或攒成预览 PNG
+    bt_open        打开蓝牙串口（串口不在时先用 bt_connect.swift 连一下）
     set_calibration  开关排版校准（左右留白 + 纵向拉伸）
 """
 
@@ -11,9 +12,14 @@ import datetime as dt
 import os
 import subprocess
 import sys
+import termios
+import threading
+import time
 import unicodedata
 
 from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageOps
+
+import lzo1x
 
 # ---- 打印机参数（来自实测校准，见 memory: t260lr-printer-calibration） ----
 PRINTER = "HPRT_HM_T260LR"
@@ -25,6 +31,11 @@ CALIB_LEFT, CALIB_RIGHT, CALIB_FEED_COMP = 28, 380, 130 / 125.9
 LEFT, RIGHT = 0, 384         # 不留白：用满 48mm
 FEED_COMP = 1.0              # 不做纵向拉伸
 DOTS_PER_MM = 8
+
+# 蓝牙（SPP 串口）。地址 / 名字来自打印机自检页 [Bluetooth Configure]
+BT_ADDR = "00-11-22-33-44-55"
+BT_PORT = "/dev/cu.HM-T260LR-xxxx"
+BT_CONNECT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bt_connect.swift")
 
 ASCII_FONT = "/System/Library/Fonts/Menlo.ttc"
 CJK_FONT = "/System/Library/Fonts/Hiragino Sans GB.ttc"
@@ -174,38 +185,145 @@ class Renderer:
 
 
 # ------------------------------------------------------------- 输出端 ----
-def escpos_raster(im, feed_mm=0):
-    """1bit 图 -> ESC/POS GS v 0 位图指令，分成 ≤128 行的条带。
+def _gsv0(width_bytes, rows):
+    """一条标准（不压缩）GS v 0 位图指令。rows: 每行 width_bytes 字节，1=黑。"""
+    h = len(rows)
+    return (b"\x1dv0\x00" + bytes([width_bytes & 255, width_bytes >> 8, h & 255, h >> 8])
+            + b"".join(rows))
 
-    feed_mm：在末尾追加这么长的空白位图来走纸。这台打印机不响应 ESC J，
-    但 GS v 0 一定能用，所以用空白行把纸推出去。
-    """
-    if feed_mm:
-        extra = round(feed_mm * DOTS_PER_MM * FEED_COMP)
-        padded = Image.new("1", (DOTS_W, im.size[1] + extra), 1)
-        padded.paste(im, (0, 0))
-        im = padded
+
+def _blank(n):
+    """n 行空白走纸：1 字节宽的白色位图，每行只花 1 字节（满宽要 48）。
+    这台打印机不响应 ESC J；官方驱动也是这样用窄空白位图走纸的。"""
     out = bytearray()
-    bpr = DOTS_W // 8
-    for top in range(0, im.size[1], 128):
-        band = im.crop((0, top, DOTS_W, min(top + 128, im.size[1])))
-        data = bytes(b ^ 0xFF for b in band.tobytes())   # PIL 1=白，打印机 1=黑
-        hh = band.size[1]
-        out += b"\x1dv0\x00" + bytes([bpr & 255, bpr >> 8, hh & 255, hh >> 8]) + data
+    while n > 0:
+        h = min(n, 120)
+        out += _gsv0(1, [b"\x00"] * h)
+        n -= h
     return bytes(out)
 
 
+LZO_ROWS = 32    # 压缩块最多几行：实测 10/32 行正常，128 行（解压后 6KB）打印机直接丢弃
+
+
+def _band(width_bytes, rows):
+    """一段有内容的行。默认用官方驱动的私有压缩格式
+        1D 76 30 30 wL wH hL hH <len 4B 小端> <LZO1X 数据>
+    压缩后反而更大（如噪点图）就退回标准不压缩 GS v 0。"""
+    raw = b"".join(rows)
+    c = lzo1x.compress(raw)
+    if len(c) + 4 >= len(raw):
+        return _gsv0(width_bytes, rows)
+    h = len(rows)
+    return (b"\x1dv00" + bytes([width_bytes & 255, width_bytes >> 8, h & 255, h >> 8])
+            + len(c).to_bytes(4, "little") + c)
+
+
+def escpos_raster(im, feed_mm=0):
+    """1bit 图 -> 位图指令字节流，尽量少发字节（蓝牙很慢）：
+
+    - 连续的空白行合并成 1 字节宽的空白块（每行 1 字节）
+    - 有内容的行按 ≤LZO_ROWS 行一块，宽度只发到这块里最右边有墨的字节，再 LZO 压缩
+    feed_mm：末尾再走这么长的纸（同样用窄空白块）。
+    """
+    if im.mode != "1" or im.size[0] != DOTS_W:
+        canvas = Image.new("1", (DOTS_W, im.size[1]), 1)
+        canvas.paste(im.convert("1"), (0, 0))
+        im = canvas
+    bpr = DOTS_W // 8
+    raw = bytes(b ^ 0xFF for b in im.tobytes())         # PIL 1=白，打印机 1=黑
+    rows = [raw[i * bpr:(i + 1) * bpr] for i in range(im.size[1])]
+
+    out = bytearray()
+    i = 0
+    while i < len(rows):
+        if not any(rows[i]):                            # 一段空白行
+            j = i
+            while j < len(rows) and not any(rows[j]):
+                j += 1
+            out += _blank(j - i)
+        else:                                           # 一段内容行（≤LZO_ROWS 行）
+            j = i
+            while j < len(rows) and j - i < LZO_ROWS and any(rows[j]):
+                j += 1
+            band = rows[i:j]
+            w = max(len(r.rstrip(b"\x00")) for r in band)
+            out += _band(w, [r[:w] for r in band])
+        i = j
+    if feed_mm:
+        out += _blank(round(feed_mm * DOTS_PER_MM * FEED_COMP))
+    return bytes(out)
+
+
+def bt_open(port=BT_PORT, addr=BT_ADDR, wait=15):
+    """打开蓝牙串口，返回 fd。串口不存在（打印机重启/刚配对）时先跑 bt_connect.swift。
+
+    蓝牙很慢（实测约 0.5KB/s），写入会按链路速度阻塞，这是正常的。
+    """
+    if not os.path.exists(port):
+        sys.stderr.write("蓝牙：%s 不在，正在连接打印机…\n" % port)
+        r = subprocess.run(["swift", BT_CONNECT, addr], capture_output=True, text=True)
+        sys.stderr.write(r.stdout + r.stderr)
+        deadline = time.time() + wait
+        while not os.path.exists(port) and time.time() < deadline:
+            time.sleep(0.5)
+        if not os.path.exists(port):
+            raise OSError("蓝牙串口 %s 没有出现：打印机开机了吗？配对了吗？" % port)
+    fd = os.open(port, os.O_RDWR | os.O_NOCTTY)
+    a = termios.tcgetattr(fd)
+    a[3] = 0                                   # lflag 清零：raw，不回显不加工
+    termios.tcsetattr(fd, termios.TCSANOW, a)
+    time.sleep(1.5)                            # 等 RFCOMM 链路建立，太早写会丢开头
+    os.write(fd, b"\x1b@")                     # ESC @ 初始化
+    return fd
+
+
 class Sink:
-    def __init__(self, printer, preview=None):
+    def __init__(self, printer, preview=None, bt=False):
         self.printer = printer
         self.preview = preview
+        self.bt = bt
+        self.fd = None                         # 蓝牙串口，第一次送打时打开，整个会话保持
         self.pages = []
+
+    def _drain(self, nbytes):
+        """等串口缓冲排空，但设上限：macOS 蓝牙串口的 tcdrain 偶尔永远不返回。"""
+        t = threading.Thread(target=termios.tcdrain, args=(self.fd,), daemon=True)
+        t.start()
+        t.join(10 + nbytes / 400)              # 按 0.5KB/s 估算，再宽限 10 秒
+        if t.is_alive():
+            sys.stderr.write("蓝牙：等缓冲排空超时，继续（数据一般已送出）\n")
+
+    def _bt_write(self, job):
+        for attempt in (1, 2):                 # 断线（打印机休眠/重启）就重连一次
+            try:
+                if self.fd is None:
+                    self.fd = bt_open()
+                n = 0
+                while n < len(job):
+                    n += os.write(self.fd, job[n:n + 1024])
+                self._drain(len(job))
+                return
+            except OSError as e:
+                if self.fd is not None:
+                    try:
+                        os.close(self.fd)
+                    except OSError:
+                        pass
+                    self.fd = None
+                if attempt == 2:
+                    sys.stderr.write("蓝牙送打失败: %s\n" % e)
+                    return
+                sys.stderr.write("蓝牙写入出错（%s），重连…\n" % e)
 
     def send(self, im, feed_mm=0):
         if self.preview:
             self.pages.append(im)
             return
         job = escpos_raster(im, feed_mm)
+        if self.bt:
+            self._bt_write(job)
+            return
         r = subprocess.run(
             ["lp", "-d", self.printer, "-o", "raw", "-t", "logprinter", "-s"],
             input=job, capture_output=True,
@@ -214,6 +332,13 @@ class Sink:
             sys.stderr.write("lp 失败: %s\n" % r.stderr.decode(errors="replace"))
 
     def close(self):
+        if self.fd is not None:
+            time.sleep(1)                      # tcdrain 只保证出了电脑，给打印机一点时间收完
+            # close 也会等缓冲排空，同样可能卡住：放到后台线程，最多等 5 秒
+            t = threading.Thread(target=os.close, args=(self.fd,), daemon=True)
+            t.start()
+            t.join(5)
+            self.fd = None
         if self.preview and self.pages:
             h = sum(p.size[1] for p in self.pages)
             sheet = Image.new("1", (DOTS_W, h), 1)

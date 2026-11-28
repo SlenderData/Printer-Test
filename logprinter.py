@@ -9,6 +9,7 @@ logprinter — 把日志 / 各类信息实时打到 HPRT HM-T260LR 热敏打印�
     ./logprint file app.log                       # 跟随文件（tail -f）
     ./logprint cmd "ping baidu.com"               # 运行命令，实时打印输出
     ./logprint status --preview out.png           # 不打印，只出预览图
+    ./logprint status --bt                        # 走蓝牙串口打印（不经过 CUPS）
     ./logprint -h / ./logprint <功能> -h          # 查看参数
 
 代码结构：
@@ -36,7 +37,7 @@ from printer import PIXEL_FONT, PRINTER, Renderer, Sink
 DEFAULTS = dict(printer=PRINTER, style="plain", pitch=3,
                 font=PIXEL_FONT if os.path.exists(PIXEL_FONT) else "",
                 size=None, ts=False, idle=0.6, batch=8, end_feed=15.0,
-                calib=False, preview=None, no_banner=False)
+                calib=False, preview=None, no_banner=False, bt=False)
 
 
 def add_common(p):
@@ -57,6 +58,8 @@ def add_common(p):
     g.add_argument("--end-feed", type=float, default=S, help="结束时走纸 mm（默认 15）")
     g.add_argument("--calib", action="store_true", default=S,
                    help="启用排版校准：左右留白居中 + 纵向拉伸 3.2%% 补偿走纸")
+    g.add_argument("--bt", action="store_true", default=S,
+                   help="走蓝牙串口直连打印机，不经过 CUPS（慢，约 0.5KB/s，适合日志这类短内容）")
     g.add_argument("--preview", default=S, help="不打印，把效果存成 PNG")
     g.add_argument("--no-banner", action="store_true", default=S, help="不打开头横幅和结尾撕纸线")
 
@@ -113,7 +116,7 @@ def main():
 
     printer.set_calibration(a.calib)
     r = Renderer(a.size, a.style, a.ts, a.pitch, a.font or None)
-    sink = Sink(a.printer, a.preview)
+    sink = Sink(a.printer, a.preview, bt=a.bt)
     q = queue.Queue()
     title = start_source(a, feats, q)
 
