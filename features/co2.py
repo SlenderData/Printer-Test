@@ -122,14 +122,20 @@ def _grade(v):
     return "警告 通风"                   # 含“警告”：渲染器会加粗加下划线
 
 
-def _bar(v, cols):
-    n = round((min(max(v, BAR_MIN), BAR_MAX) - BAR_MIN) / (BAR_MAX - BAR_MIN) * cols)
-    return "█" * n + "·" * (cols - n)
+def _cells(ch, args):
+    return printer.char_cells(ch, args.font or None, args.size)
 
 
-def _pad(left, right, cols):
-    """左右两端对齐（中文算 2 格）。"""
-    w = sum(2 if printer.Renderer._wide(c) else 1 for c in left + right)
+def _bar(v, cols, args):
+    """进度条。像素字体里 █ · 是全角（占 2 格），格数要相应减半。"""
+    slots = cols // max(_cells("█", args), _cells("·", args))
+    n = round((min(max(v, BAR_MIN), BAR_MAX) - BAR_MIN) / (BAR_MAX - BAR_MIN) * slots)
+    return "█" * n + "·" * (slots - n)
+
+
+def _pad(left, right, cols, args):
+    """左右两端对齐（中文等全角字符算 2 格）。"""
+    w = sum(_cells(c, args) for c in left + right)
     return left + " " * max(1, cols - w) + right
 
 
@@ -238,12 +244,12 @@ def run(args, emit):
             end = dt.datetime.now(dt.timezone.utc)
             st = _stats(_history(args, entity, 1, end), end)
 
-            emit(_pad(args.name, t.strftime("%m-%d %H:%M"), cols))
+            emit(_pad(args.name, t.strftime("%m-%d %H:%M"), cols, args))
             trend = " " if prev is None else ("▲" if v > prev else "▼" if v < prev else "→")
             emit("当前  %4d%s %s %s" % (round(v), unit, trend, _grade(v)))
             if st:
                 emit("1小时 高%d 低%d 均%d" % (round(st[0]), round(st[1]), round(st[2])))
-            emit(_bar(v, cols))
+            emit(_bar(v, cols, args))
             prev = v
 
             if t >= next_chart:

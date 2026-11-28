@@ -9,6 +9,7 @@ printer — 打印相关：打印机参数、文字渲染成位图、ESC/POS 编
 """
 
 import datetime as dt
+import functools
 import os
 import subprocess
 import sys
@@ -42,6 +43,11 @@ CJK_FONT = "/System/Library/Fonts/Hiragino Sans GB.ttc"
 # 默认字体：工作区里的 Fusion Pixel 12px 等宽像素字体（中英文都有），原生 12 号最清楚
 PIXEL_FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                           "fusion-pixel-12px-monospaced-zh_hans.ttf")
+# emoji 后备字体：Google Noto Emoji（黑白线稿，OFL 许可）。主字体里没有的字，这里有就用它画
+EMOJI_FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "NotoEmoji.ttf")
+EMOJI_WGHT = 600             # 字重 300..700：400 偏细，700 在热敏纸上容易洇成一团
+# 不单独画的：变体选择符（FE0E/FE0F）、零宽连接符、肤色修饰（会画成色块）
+EMOJI_SKIP = {0xFE0E, 0xFE0F, 0x200D, 0x20E3} | set(range(0x1F3FB, 0x1F400))
 
 
 
@@ -55,6 +61,47 @@ def set_calibration(on):
 
 
 # ----------------------------------------------------------------- 渲染 ----
+@functools.lru_cache(maxsize=None)
+def _load_font(path, size):
+    return ImageFont.truetype(path, size)
+
+
+@functools.lru_cache(maxsize=None)
+def _cmap(path):
+    """字体支持的码位集合；读不了返回 None（不过滤）。"""
+    try:
+        from fontTools.ttLib import TTFont
+        return frozenset(TTFont(path, fontNumber=0).getBestCmap())
+    except Exception:
+        return None
+
+
+@functools.lru_cache(maxsize=None)
+def emoji_font(size):
+    """emoji 字体。最终大小由 Renderer.emoji_glyph 按格子缩放。没有字体文件返回 None。"""
+    if not os.path.exists(EMOJI_FONT):
+        return None
+    f = ImageFont.truetype(EMOJI_FONT, round(size * 0.92))
+    try:
+        f.set_variation_by_axes([EMOJI_WGHT])
+    except Exception:
+        pass
+    return f
+
+
+@functools.lru_cache(maxsize=4096)
+def char_cells(ch, font=None, size=16):
+    """字符占几个半角格：东亚宽字符（W/F）占 2；宽度有歧义的（A 类，如 → · █ … “”）
+    看字体里字形的实际宽度。像素字体把它们画成全角，按 1 格排就会和后面的字挤在一起。"""
+    ea = unicodedata.east_asian_width(ch)
+    if ea in ("W", "F"):
+        return 2
+    if ea != "A":
+        return 1
+    f = _load_font(font or ASCII_FONT, size)
+    return 2 if f.getlength(ch) > f.getlength("M") * 1.5 else 1
+
+
 class Renderer:
     def __init__(self, size=16, style="plain", timestamps=False, pitch=3, font=None):
         self.style = style
@@ -62,22 +109,67 @@ class Renderer:
         self.timestamps = timestamps
         # 指定了字体（如像素字体）：中英文都用它，并关闭抗锯齿，保持像素边缘锐利
         self.pixel = bool(font)
+        self.font_path, self.size = font, size
         self.af = ImageFont.truetype(font or ASCII_FONT, size)
         self.cf = ImageFont.truetype(font or CJK_FONT, size)
-        self.cmap = None                                    # 字体支持的字符集
-        if font:
-            try:
-                from fontTools.ttLib import TTFont
-                self.cmap = set(TTFont(font, fontNumber=0).getBestCmap())
-            except Exception:
-                pass
+        # 字体支持的字符集（None = 不知道，不过滤）
+        cms = [_cmap(font)] if font else [_cmap(ASCII_FONT), _cmap(CJK_FONT)]
+        self.cmap = None if None in cms else frozenset().union(*cms)
+        self.ef = emoji_font(size)                          # emoji 后备字体
+        self.ecmap = (_cmap(EMOJI_FONT) or frozenset()) if self.ef else frozenset()
+        self._emoji = {}
         self.cell = round(self.af.getlength("M"))          # 半角字符宽
         self.line_h = round(size * 1.25)
         self.cols = (RIGHT - LEFT) // self.cell             # 每行半角字符数
+        # 汉字墨迹的上下范围（行内坐标），emoji 按它对齐、缩放
+        im = Image.new("L", (size * 3, self.line_h), 255)
+        d = ImageDraw.Draw(im)
+        if self.pixel:
+            d.fontmode = "1"
+        d.text((0, 1), "中国鹰", font=self.cf, fill=0)
+        b = ImageOps.invert(im).getbbox() or (0, 0, 0, self.line_h)
+        self.ink_top, self.ink_h = b[1], b[3] - b[1]
 
     @staticmethod
     def _wide(ch):
+        """用宽字体（中文字体）画的字。"""
         return unicodedata.east_asian_width(ch) in ("W", "F")
+
+    def kind(self, ch):
+        """text = 用正文字体画；emoji = 用 emoji 字体画；None = 画不了，跳过。"""
+        o = ord(ch)
+        if ch == " " or self.cmap is None or o in self.cmap:
+            return "text"
+        if o in self.ecmap and o not in EMOJI_SKIP:
+            return "emoji"
+        return None
+
+    def emoji_glyph(self, ch):
+        """单个 emoji 的 1bit 字形：按墨迹裁边，再等比缩到汉字的高度、2 格宽减 2 点以内。
+        Noto Emoji 的字形宽窄不一（14..27 点），直接按字号画会冒出格子、和邻字粘连。"""
+        g = self._emoji.get(ch)
+        if g is None:
+            big = self.size * 4                              # 先画大一点，缩小后更干净
+            f = emoji_font(big)
+            im = Image.new("L", (big * 2, big * 2), 255)
+            ImageDraw.Draw(im).text((big, big), ch, font=f, fill=0, anchor="mm")
+            box = ImageOps.invert(im).getbbox()
+            if box:
+                im = im.crop(box)
+                k = min((2 * self.cell - 2) / im.size[0], self.ink_h / im.size[1])
+                im = im.resize((max(1, round(im.size[0] * k)), max(1, round(im.size[1] * k))),
+                               Image.LANCZOS)
+                g = im.point(lambda p: 0 if p < 150 else 255, "1")
+            else:
+                g = Image.new("1", (1, 1), 1)
+            self._emoji[ch] = g
+        return g
+
+    def cells(self, ch):
+        """排版时占几个半角格。emoji 一律 2 格（如 ❤ 在 Unicode 里算窄字符，但画出来是方的）。"""
+        if self.kind(ch) == "emoji":
+            return 2
+        return char_cells(ch, self.font_path, self.size)
 
     def wrap(self, text):
         """按等宽格子折行：中文占 2 格，英文占 1 格。"""
@@ -86,9 +178,9 @@ class Renderer:
         for ch in text:
             if not ch.isprintable():
                 continue
-            if self.cmap is not None and ch != " " and ord(ch) not in self.cmap:
-                continue                   # 字体里没有的字（emoji 等）跳过
-            cw = 2 if self._wide(ch) else 1
+            if self.kind(ch) is None:
+                continue                   # 正文字体和 emoji 字体里都没有的字，跳过
+            cw = self.cells(ch)
             if w + cw > self.cols:
                 out.append(cur)
                 cur, w = "  ", 2           # 续行缩进两格
@@ -106,13 +198,14 @@ class Renderer:
             return "warn"
         return "info"
 
-    def render(self, lines):
-        """lines: 原始日志行列表 -> 1bit 位图（宽 384）。"""
+    def render(self, lines, styled=True):
+        """lines: 原始日志行列表 -> 1bit 位图（宽 384）。
+        styled=False：不按 WARN/ERROR 关键字加粗、反白（如消息标题）。"""
         rows = []  # (文字, 等级)
         for ln in lines:
             if self.timestamps:
                 ln = dt.datetime.now().strftime("%H:%M:%S ") + ln
-            lv = self.level(ln)
+            lv = self.level(ln) if styled else "info"
             rows += [(r, lv) for r in self.wrap(ln)]
 
         h = self.line_h * len(rows)
@@ -124,11 +217,21 @@ class Renderer:
             y = i * self.line_h
             x = LEFT
             for ch in text:
+                cw = self.cell * self.cells(ch)
+                if self.kind(ch) == "emoji":         # emoji：居中贴进格子，竖直方向和汉字墨迹对齐
+                    g = self.emoji_glyph(ch)
+                    gx = x + (cw - g.size[0]) // 2
+                    gy = y + self.ink_top + (self.ink_h - g.size[1]) // 2
+                    mask = ImageOps.invert(g.convert("L"))
+                    for dx in ((0, 1) if lv == "warn" else (0,)):
+                        im.paste(0, (gx + dx, gy), mask)
+                    x += cw
+                    continue
                 font = self.cf if self._wide(ch) else self.af
                 d.text((x, y + 1), ch, font=font, fill=0)
                 if lv == "warn":                     # 警告行：加粗
                     d.text((x + 1, y + 1), ch, font=font, fill=0)
-                x += self.cell * (2 if self._wide(ch) else 1)
+                x += cw
             if lv == "warn":                         # 警告行：下划虚线
                 for xx in range(LEFT, x, 6):
                     d.line([(xx, y + self.line_h - 2), (xx + 2, y + self.line_h - 2)], fill=0, width=2)

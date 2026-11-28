@@ -26,6 +26,7 @@ tail -f /var/log/system.log | ./logprint       # 打印标准输入
 | `./logprint file app.log` | 跟随文件打印新行，相当于 `tail -f` |
 | `./logprint cmd "ping baidu.com"` | 运行命令，实时打印它的输出 |
 | `./logprint co2` | Home Assistant CO2 传感器：每 30 分钟打一次读数，每 3 小时打一次折线图 |
+| `./logprint telegram` | Telegram 机器人：实时打印私聊和群组的新消息，图片做 Bayer 抖动后打印 |
 
 每个子命令的参数可以用 `./logprint <功能> -h` 查看。
 
@@ -39,7 +40,24 @@ export HA_TOKEN=<长期访问令牌>        # HA 个人资料 → 安全 → 长
 ./logprint co2 --once                 # 读数和图表各打一次就退出
 ```
 
-## 通用参数
+### telegram
+
+```sh
+export TELEGRAM_BOT_TOKEN=<令牌>               # 找 @BotFather 发 /newbot 创建机器人，拿到令牌
+./logprint telegram                           # 只打启动之后收到的新消息
+./logprint telegram --chats -100123,4567      # 只打这几个会话（每条消息的 chat id 会输出到终端）
+./logprint telegram --backlog                 # 机器人离线期间积压的消息也打出来
+```
+
+- 每条消息先打一行反白标题栏（发送者 · 群名，加上时间），然后是正文。转发和回复会多打一行说明
+- 文字直接打印，emoji 用黑白的 Noto Emoji 字体画。国旗、家庭这类组合 emoji 会拆开画，肤色修饰会去掉
+- 图片、静态贴纸、图片文件用 8x8 Bayer 有序抖动转成黑白后打印，宽度铺满。超过 `--max-mm`（默认 200mm）的长图会等比缩小
+- 洇墨导致图偏暗、发糊时：用 `--gamma`（默认 1.2）提亮，或者用 `--dot 2` 把抖动点放大一倍
+- 语音、视频、文件等其它类型只打一行 `[语音]` 这样的占位
+- **群消息**：机器人默认开着隐私模式，在群里只能收到 `/命令` 和 @它 的消息。要收到全部消息，在 @BotFather 里发 `/setprivacy`，选这个机器人，设为 Disable，然后把机器人移出群再重新拉进来。也可以直接把它设为群管理员
+- 任何人都能私聊这个机器人，如果不想被陌生人打印，用 `--chats` 设白名单
+
+
 
 下面这些参数写在子命令前面或后面都可以。
 
@@ -70,6 +88,7 @@ features/       子命令，一个文件对应一个功能，主程序会自动�
 bt_connect.swift  主动连接已配对的蓝牙打印机，让 macOS 建出 /dev/cu.* 串口
 ppd-backup/     CUPS 驱动 PPD 的原始备份
 fusion-pixel-12px-monospaced-zh_hans.ttf  默认像素字体
+NotoEmoji.ttf   emoji 后备字体（Google Noto Emoji 黑白版，OFL 许可）：正文字体里没有的字，用它来画
 ```
 
 ### 新增功能
@@ -92,7 +111,7 @@ fusion-pixel-12px-monospaced-zh_hans.ttf  默认像素字体
   - 空白行用 1 字节宽的白色位图来走纸，每行只花 1 字节（打印机不响应 `ESC J`）
   - 有内容的行去掉右侧空白后，按官方驱动的私有格式 `1D 76 30 30 wL wH hL hH <len 4B LE> <LZO1X>` 压缩
   - 每个压缩块最多 32 行。实测 128 行（解压后约 6KB）的块会被打印机直接丢弃
-- **字体**：12px 像素字体关掉抗锯齿最清楚。细密的点阵或半色调图案会因热敏纸洇开而糊掉，不要用。
+- **字体**：12px 像素字体关掉抗锯齿最清楚。emoji 用 Noto Emoji 的 600 字重，400 太细，700 容易洇成一团。细密的点阵或半色调图案会因热敏纸洇开而糊掉，不要用。
 
 ### 蓝牙
 

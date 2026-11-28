@@ -9,6 +9,7 @@ logprinter — 把日志 / 各类信息实时打到 HPRT HM-T260LR 热敏打印�
     ./logprint file app.log                       # 跟随文件（tail -f）
     ./logprint cmd "ping baidu.com"               # 运行命令，实时打印输出
     HA_TOKEN=xxx ./logprint co2                   # 每 30 分钟打印 Home Assistant CO2 读数
+    TELEGRAM_BOT_TOKEN=xxx ./logprint telegram    # 实时打印 Telegram 私聊/群消息，图片 Bayer 抖动
     ./logprint status --preview out.png           # 不打印，只出预览图
     ./logprint status --bt                        # 走蓝牙串口打印（不经过 CUPS）
     ./logprint -h / ./logprint <功能> -h          # 查看参数
