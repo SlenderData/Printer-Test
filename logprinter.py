@@ -10,6 +10,7 @@ logprinter — 把日志 / 各类信息实时打到 HPRT HM-T260LR 热敏打印�
     ./logprint cmd "ping baidu.com"               # 运行命令，实时打印输出
     HA_TOKEN=xxx ./logprint co2                   # 每 30 分钟打印 Home Assistant CO2 读数
     TELEGRAM_BOT_TOKEN=xxx ./logprint telegram    # 实时打印 Telegram 私聊/群消息，图片 Bayer 抖动
+    ./logprint splatoon                           # 终端里给 Splatoon 3 bot 发指令，打印回复和战绩
     ./logprint status --preview out.png           # 不打印，只出预览图
     ./logprint status --bt                        # 走蓝牙串口打印（不经过 CUPS）
     ./logprint -h / ./logprint <功能> -h          # 查看参数
@@ -30,6 +31,7 @@ import os
 import queue
 import sys
 import threading
+import time
 
 import features
 import printer
@@ -137,24 +139,35 @@ def main():
     sys.stderr.write("logprinter: 每行 %d 个半角字符，Ctrl-C 结束\n" % r.cols)
 
     buf = []
-    try:
+
+    def flush(feed_mm=0):
+        nonlocal buf
+        if buf or feed_mm:
+            sink.send(r.render(buf), feed_mm=feed_mm)
+        buf = []
+
+    def pump(deadline=None):
+        """从队列取内容送打，直到来源结束（None）；给了 deadline 则最多到那个时刻。"""
         while True:
+            if deadline is None:
+                wait = a.idle if buf else None
+            else:
+                wait = deadline - time.time()
+                if wait <= 0:
+                    return
+                wait = min(wait, a.idle) if buf else wait
             try:
-                item = q.get(timeout=a.idle if buf else None)
+                item = q.get(timeout=wait)
             except queue.Empty:            # 停顿了 idle 秒：把攒着的送打
-                sink.send(r.render(buf))
-                buf = []
+                flush()
                 continue
             if item is None:               # 输入结束
-                break
+                return
             if item is TEAR:               # 撕纸点：把攒着的送打，末尾多走纸
-                sink.send(r.render(buf), feed_mm=a.tear_feed)
-                buf = []
+                flush(a.tear_feed)
                 continue
             if not isinstance(item, str):  # 图片：先把攒着的文字打掉，再打图
-                if buf:
-                    sink.send(r.render(buf))
-                    buf = []
+                flush()
                 sink.send(item)
                 sys.stdout.write("[图 %dx%d]\n" % item.size)
                 sys.stdout.flush()
@@ -163,13 +176,22 @@ def main():
             sys.stdout.write(item)
             sys.stdout.flush()
             if len(buf) >= a.batch:
-                sink.send(r.render(buf))
-                buf = []
+                flush()
+
+    try:
+        pump()
     except KeyboardInterrupt:
-        pass
+        # 功能可定义 interrupt()：Ctrl-C 时先让它收尾（如通知服务端停止），返回 True 表示
+        # 还会继续输出，这里再打最多 10 秒，直到它结束。再按一次 Ctrl-C 直接退出
+        hook = getattr(feats.get(a.feature), "interrupt", None) if a.feature else None
+        try:
+            if hook and hook():
+                sys.stderr.write("logprinter: 正在收尾，再按 Ctrl-C 直接退出\n")
+                pump(time.time() + 10)
+        except KeyboardInterrupt:
+            pass
     finally:
-        if buf:
-            sink.send(r.render(buf))
+        flush()
         if not a.no_banner:
             sink.send(r.banner("-- END --"), feed_mm=a.end_feed)
         sink.close()

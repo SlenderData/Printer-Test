@@ -8,7 +8,7 @@
 
 ```sh
 python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt     # Pillow、fontTools
+.venv/bin/pip install -r requirements.txt     # Pillow、fontTools、websockets
 
 tail -f /var/log/system.log | ./logprint       # 打印标准输入
 ./logprint status --preview out.png            # 不打印，只生成预览图
@@ -27,6 +27,7 @@ tail -f /var/log/system.log | ./logprint       # 打印标准输入
 | `./logprint cmd "ping baidu.com"` | 运行命令，实时打印它的输出 |
 | `./logprint co2` | Home Assistant CO2 传感器：每 30 分钟打一次读数，每 3 小时打一次折线图 |
 | `./logprint telegram` | Telegram 机器人：实时打印私聊和群组的新消息，图片做 Bayer 抖动后打印 |
+| `./logprint splatoon` | Splatoon 3：在终端里给小鱿鱿 bot 发指令，指令和回复都打印，战绩按原图排版 |
 
 每个子命令的参数可以用 `./logprint <功能> -h` 查看。
 
@@ -58,6 +59,38 @@ export TELEGRAM_BOT_TOKEN=<令牌>               # 找 @BotFather 发 /newbot �
 - 任何人都能私聊这个机器人，如果不想被陌生人打印，用 `--chats` 设白名单
 
 
+### splatoon
+
+数据来自部署在树莓派上的 [splatoon3-nso](https://github.com/Cypas/splatoon3-nso) bot（它的 `/last j`、`/push j` 会以 JSON 文本返回战绩）。本机伪装成一个 OneBot V11 客户端（相当于一个 QQ 号），通过反向 WebSocket 连上 bot，像私聊一样发消息。bot 的代码和部署都不用动。
+
+```sh
+./logprint splatoon                     # 持续运行：在终端里输入指令回车发送
+./logprint splatoon --send /push        # 启动后先发这条（可写多次），再接着等输入
+./logprint splatoon --file 对战sample.json --preview out.png   # 不连 bot，离线排版本地 JSON
+```
+
+终端里可以发任意指令：
+
+| 输入 | 效果 |
+| --- | --- |
+| `/last`（`/last b 2`、`/last c`） | 最近一局，自动补成 `/last j`，按原图排版打印 |
+| `/push` | 开启推送，每打完一局打一张（自动补成 `/push j`） |
+| `/last i`、`/push i` | 要 bot 的标准图片：去掉 `i`、不补 `j`（实际发 `/last`、`/push`），图片抖动后打印 |
+| `/stop_push` | 停止推送，bot 回本次推送统计 |
+| `/me`、`/help` 等 | 原样发送，bot 回的文字逐行打印，图片做 Bayer 抖动后打印 |
+| `/set_login xxxx` | 第一次使用时绑定账号（见下） |
+
+- 发出的指令打成加粗的一行 `> /last j`（右边是时间），bot 的每条消息打完都多走一段纸（`--tear-feed`），方便撕
+- **第一次使用**：在 Telegram / QQ 里私聊 bot 发 `/get_login_code`，把它回的那行 `/set_login xxxx` 粘到这里发出去。bot 按「OneBot V11 + 用户号」识别账号，默认用户号 1000002（`--user-id` 可改，改了要重新绑定）
+- 不想自动补 `j`（要 bot 原本的图片）就在指令里带 `i`，或者启动时加 `--raw`（所有指令都原样发）
+- **Ctrl-C 退出**：推送开着时先发 `/stop_push`，把 bot 回的统计打完再退（最多等 10 秒，再按一次直接退）
+- 战绩排版参照 bot 原本的图片：对战是反白标题栏（模式 + 胜负）、规则地图、比分、奖牌，每名玩家两行（数据 / 名字和武器），自己加粗，队伍之间用虚线分开；打工是标题栏（地图 + 结果）、段位危险度、每波交蛋 / 潮位 / 事件 / 大招，每名玩家三行，最后是敌人击杀表（全部打掉的加粗）
+- bot 的图片先把浅灰底色抹白再抖动，不然隔行底色会打成一片细点。`--dot`、`--gamma`、`--max-mm` 和 telegram 功能一样
+- 连接地址默认 `ws://192.168.1.100:8080/onebot/v11/ws`，可用 `--url` 或环境变量 `SPLATOON_BOT_WS` 改；bot 设了 `ONEBOT_ACCESS_TOKEN` 时用 `--token` 传
+- JSON 超过单条长度时 bot 会拆成几条发，这边会按顺序拼回去
+- 断线会自动重连；断线前推送开着的话，重连后再发一次推送指令（bot 已在推送时会回「无需重复触发」，没影响）
+- 刚开启推送时，bot 会先把最近的一局推过来，所以第一张可能是旧的
+- 也能用管道：`echo /last | ./logprint splatoon`，输入结束后 `--wait` 秒（默认 8）没有新回复就退出；推送开着时不退
 
 下面这些参数写在子命令前面或后面都可以。
 

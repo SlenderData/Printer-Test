@@ -14,6 +14,8 @@ features — 可扩展的打印功能。每个功能是本目录下的一个 .py
     run(args, emit)        必填。调用 emit("一行文字") 输出；函数返回即结束
                            一条完整内容（一条消息、一次读数）结束时调用 emit.tear()，
                            立即送打并多走一段纸（--tear-feed），方便撕取
+    interrupt()            可选。用户按 Ctrl-C 时先调用它（在主线程里），可以通知服务端收尾并继续 emit；
+                           返回 True 时主程序再等最多 10 秒，把 run() 之后输出的内容打完（run 返回即结束）
 """
 
 import importlib
