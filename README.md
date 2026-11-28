@@ -14,7 +14,7 @@ tail -f /var/log/system.log | ./logprint       # 打印标准输入
 ./logprint status --preview out.png            # 不打印，只生成预览图
 ```
 
-`./logprint` 是个包装脚本，会用项目里的 `.venv` 运行 [logprinter.py](logprinter.py)。
+`./logprint` 是个包装脚本，会用项目里的 `.venv` 运行 [main.py](main.py)。
 
 ## 功能（子命令）
 
@@ -115,7 +115,7 @@ export TELEGRAM_BOT_TOKEN=<令牌>               # 找 @BotFather 发 /newbot �
 ## 代码结构
 
 ```
-logprinter.py   主程序：命令行解析；主循环攒行，按停顿或行数送打
+main.py         主程序：命令行解析；主循环攒行，按停顿或行数送打
 printer.py      渲染（文字 → 1bit 位图）、位图指令编码、送打（CUPS / 蓝牙）或存预览
 lzo1x.py        纯 Python 实现的 LZO1X 压缩，用于官方驱动的私有压缩位图格式
 features/       子命令，一个文件对应一个功能，主程序会自动发现

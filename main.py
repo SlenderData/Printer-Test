@@ -16,7 +16,7 @@ logprinter — 把日志 / 各类信息实时打到 HPRT HM-T260LR 热敏打印�
     ./logprint -h / ./logprint <功能> -h          # 查看参数
 
 代码结构：
-    logprinter.py  主函数：命令行、主循环（攒行，按停顿/行数送打）
+    main.py        主函数：命令行、主循环（攒行，按停顿/行数送打）
     printer.py     打印：渲染、ESC/POS 编码、送打/预览
     features/      可扩展功能，每个文件一个子命令（见 features/__init__.py、_template.py）
 
