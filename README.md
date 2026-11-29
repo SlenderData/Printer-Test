@@ -77,7 +77,9 @@ export TELEGRAM_BOT_TOKEN=<令牌>               # 找 @BotFather 发 /newbot �
 
 ### splatoon
 
-数据来自部署在树莓派上的 [splatoon3-nso](https://github.com/Cypas/splatoon3-nso) bot（它的 `/last j`、`/push j` 会以 JSON 文本返回战绩）。本机伪装成一个 OneBot V11 客户端（相当于一个 QQ 号），通过反向 WebSocket 连上 bot，像私聊一样发消息。bot 的代码和部署都不用动。
+数据来自部署在树莓派上的 [splatoon3-nso](https://github.com/Cypas/splatoon3-nso) bot。`/last j`、`/push j` 以 JSON 文本返回战绩的功能目前在 fork 的 [feat/last-push-json](https://github.com/SlenderData/splatoon3-nso/tree/feat/last-push-json) 分支上，上游原版只返回图片。本机伪装成一个 OneBot V11 客户端（相当于一个 QQ 号），通过反向 WebSocket 连上 bot，像私聊一样发消息。
+
+![/push j 推送期间打印的打工小票：每局一张，按原图版式排版，最后一张是 /stop_push 回的推送统计](docs/splatoon-receipts.jpg)
 
 ```sh
 ./logprint splatoon                     # 持续运行：在终端里输入指令回车发送
