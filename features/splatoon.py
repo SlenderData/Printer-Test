@@ -4,14 +4,13 @@
 bot，像私聊一样发消息。不用改 bot 的代码和部署。
 
     ./logprint splatoon                        # 持续运行：终端里输入指令回车就发给 bot
-    ./logprint splatoon --send /push           # 启动后先发这几条（可写多次），再接着等输入
+    ./logprint splatoon --send "/push j"       # 启动后先发这几条（可写多次），再接着等输入
     ./logprint splatoon --file 对战sample.json --preview out.png    # 不连 bot，离线排版本地 JSON
 
-终端里可以发任意指令，例如：
-    /last            最近一局（自动补成 /last j，按战绩排版打印；/last b 2、/last c 也一样）
-    /push            开启推送：bot 每发现一局新记录就推过来、打一张（自动补成 /push j）
-    /stop_push       停止推送，bot 会回本次推送统计
-    /me  /help ...   其它指令原样发，bot 回的文字逐行打印、图片做 Bayer 抖动后打印
+终端里输入的指令原样发给 bot，bot 回什么就打什么：
+    战绩 JSON（/last j、/push j 等）按原图排版打印；
+    文字逐行打印；图片（/last、/me 等）做 Bayer 抖动后打印。
+例如 /last j、/last j b 2、/push j、/stop_push、/me、/help。
 每条 bot 消息打完都多走一段纸（--tear-feed），方便撕。Ctrl-C 退出：推送开着时会先 /stop_push，
 把统计打完再退。
 
@@ -53,8 +52,6 @@ def add_arguments(p):
     g = p.add_argument_group("splatoon")
     g.add_argument("--send", action="append", default=[], metavar="CMD",
                    help="启动后先发这条指令（可写多次），如 --send /push")
-    g.add_argument("--raw", action="store_true",
-                   help="不给 /last、/push 自动补 j 参数（bot 会回图片，按图片打印）")
     g.add_argument("--file", nargs="+", help="不连 bot，直接排版这些本地 JSON 文件（测试 / 预览用）")
     g.add_argument("--url", default=os.environ.get("SPLATOON_BOT_WS", DEFAULT_URL),
                    help="bot 的 OneBot V11 反向 WebSocket 地址（环境变量 SPLATOON_BOT_WS，默认 %s）" % DEFAULT_URL)
@@ -629,26 +626,6 @@ class Client:
                 return segs
 
 
-# 自动补 j 的指令：/last、/push（及别名 start_push / sp / start）。
-# 带 i / image 的视为要标准图片：去掉这个参数（bot 的 /push 不认它）、不补 j，bot 回图片照图打印。
-# 带了截图、装备、json 参数的原样发
-_AUTO_J = re.compile(r"^([\/.,，。]?(?:last|push|start_push|sp|start))(?:[ ]+(.*))?$")
-_IMAGE = {"i", "image"}
-_NO_J = {"j", "json", "ss", "screenshot", "e", "equip"}
-
-
-def _with_json(cmd):
-    m = _AUTO_J.match(cmd.strip())
-    if not m:
-        return cmd
-    opts = (m.group(2) or "").split()
-    if _IMAGE & set(opts):
-        return " ".join([m.group(1)] + [o for o in opts if o not in _IMAGE])
-    if _NO_J & set(opts):
-        return cmd
-    return " ".join([m.group(1), "j"] + opts)
-
-
 def _push_stopped(text):
     return "停止推送" in text and "开始推送" not in text and "无需" not in text
 
@@ -673,22 +650,20 @@ class Session:
         self.done = threading.Event()        # 置位后 run() 返回，程序结束
         self.stopping = False                # Ctrl-C 后等 /stop_push 的回复
         self.push_on = False
-        self.push_cmd = None                 # 最近一次开推送的指令，重连后重发
+        self.last_cmd = None                 # 最近发出的指令
+        self.push_cmd = None                 # 开启推送的那条指令（bot 回「开始推送」时记下），重连后重发
         self.last_activity = time.time()
 
-    # ---- 发 ----
+    # ---- 发：输入什么就原样发什么 ----
     def send(self, text):
         text = text.strip()
         if not text:
             return
-        if not self.args.raw:
-            text = _with_json(text)
         if not self.connected.wait(15):
             sys.stderr.write("splatoon: 没连上 bot，没发出去：%s\n" % text)
             return
         self.cli.say(text)
-        if _AUTO_J.match(text) and not text.startswith(("/last", "last", ".last")):
-            self.push_cmd = text
+        self.last_cmd = text
         self.last_activity = time.time()
         pg = Page(_renderer(self.args))       # 加粗的「> 指令」，右边是时间
         pg.text(pg.fit("> " + text, dt.datetime.now().strftime("%H:%M")), bold=True)
@@ -701,7 +676,10 @@ class Session:
         for ln in text.splitlines():
             if ln.strip():
                 self.emit(ln)
-        if "开始推送" in text or "已开启推送" in text:
+        if "开始推送" in text:
+            self.push_on = True
+            self.push_cmd = self.last_cmd
+        elif "已开启推送" in text:
             self.push_on = True
         elif _push_stopped(text) or "未启动push推送" in text:
             self.push_on = False
